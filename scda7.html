@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard IoT - Supervision Industrielle</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Firebase App (obligatoire) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <!-- Firebase Realtime Database -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+
+    <style>
+        :root {
+            --bg: #0f1724;
+            --card: #0b1220;
+            --muted: #9aa7bf;
+            --accent: #00c2a8;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;
+        }
+
+        body {
+            margin: 0;
+            background: linear-gradient(180deg, #071026 0%, #071827 100%);
+            color: #e6eef6
+        }
+
+        .wrap {
+            max-width: 1200px;
+            margin: 28px auto;
+            padding: 0.1px
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px
+        }
+
+        .brand {
+            display: flex;
+            gap: 12px;
+            align-items: center
+        }
+
+        .logo {
+            width: 56px;
+            height: 56px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), #008fa0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #042026
+        }
+
+        h1 {
+            font-size: 20px;
+            margin: 0
+        }
+
+        p.lead {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 18px;
+            margin-top: 18px
+        }
+
+        .left {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 18px
+        }
+
+        .row {
+            display: flex;
+            gap: 18px
+        }
+
+        .card {
+            background: var(--card);
+            padding: 14px;
+            border-radius: 12px;
+            box-shadow: 0 6px 18px rgba(2, 6, 23, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.03)
+        }
+
+        .cards {
+            display: flex;
+            gap: 12px
+        }
+
+        .kpi {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+        }
+
+        .kpi h3 {
+            margin: 0;
+            font-size: 14px
+        }
+
+        .kpi p {
+            margin: 4px 0 0 0;
+            font-weight: 700;
+            font-size: 18px
+        }
+
+        .kpi small {
+            color: var(--muted);
+            display: block;
+            margin-top: 6px
+        }
+
+        .chartWrap {
+            height: 220px
+        }
+
+        canvas {
+            width: 100% !important;
+            height: 100% !important
+        }
+
+        .alert {
+            padding: 8px 10px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .alert.red {
+            background: #5a1d1d;
+            color: #ff6b6b
+        }
+
+        .alert.orange {
+            background: #5a3d1d;
+            color: #ffa94d
+        }
+
+        .alert.green {
+            background: #1d5a3a;
+            color: #51cf66
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        th,
+        td {
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            text-align: left;
+        }
+
+        th {
+            color: #e6eef6;
+        }
+
+        #alerts {
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        /* Historique */
+        #logTable {
+            display: block;
+            max-height: 150px;
+            /* réduit la hauteur */
+            overflow-y: auto;
+            /* ajoute le défilement */
+        }
+
+        /* Pour centrer le bouton dans son bloc */
+        .action-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn-wrap {
+            margin-top: 10px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Style du bouton */
+        .kpi-button {
+            width: 80%;
+            padding: 10px 0;
+            border: none;
+            border-radius: 8px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.3s ease, transform 0.1s ease;
+        }
+
+        .kpi-button:hover {
+            background: #009c85;
+        }
+
+        .kpi-button:active {
+            transform: scale(0.96);
+        }
+
+        /* Couleurs ON/OFF */
+        .kpi-button.on {
+            background: #00c2a8;
+            /* vert ON */
+        }
+
+        .kpi-button.off {
+            background: #ff4d4d;
+            /* rouge OFF */
+        }
+
+
+        @media (max-width:960px) {
+            .grid {
+                grid-template-columns: 1fr
+            }
+
+            .cards {
+                flex-direction: column
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <header>
+            <div class="brand">
+                <div class="logo">IoT</div>
+                <div>
+                    <h1>Dashboard de supervision industrielle</h1>
+                    <p class="lead">Prototype d'un systeme de - Collecte de données, visualisation et alertes.</p>
+                    <p class="lead">pour : • Supervision • Maintenance préventive</p>
+                </div>
+            </div>
+            <div>
+                <small class="muted">Utilisateur: Nestor • Kinshasa</small>
+            </div>
+        </header>
+
+        <div class="grid">
+            <main class="left">
+                <!-- KPI -->
+                <section class="cards">
+                    <div class="card kpi">
+                        <h3>Temp. moteur</h3>
+                        <p id="tempVal">-- °C</p><small class="muted">Moyenne sur 5 min</small>
+                    </div>
+                    <div class="card kpi">
+                        <h3>Vibration</h3>
+                        <p id="vibVal">-- m/s²</p><small class="muted">Niveaux instantanés</small>
+                    </div>
+                    <div class="card kpi">
+                        <h3>Courant</h3>
+                        <p id="curVal">-- A</p><small class="muted">Consommation</small>
+                    </div>
+                    <div class="card kpi">
+                        <h3>Tension</h3>
+                        <p id="voltVal">-- V</p><small class="muted">Réseau</small>
+                    </div>
+                    <div class="card kpi action-card">
+                        <h3>Action</h3>
+                        <div class="btn-wrap">
+                            <button id="myBtn" class="kpi-button">ON</button>
+                        </div>
+                    </div>
+
+
+
+                </section>
+
+                <!-- Graphiques -->
+                <section class="card">
+                    <h3 style="margin-top:0">Graphiques temps-réel</h3>
+                    <div class="row" style="margin-top:12px">
+                        <div style="flex:1" class="chartWrap"><canvas id="tempChart"></canvas></div>
+                        <div style="flex:1" class="chartWrap"><canvas id="vibChart"></canvas></div>
+                    </div>
+                    <div class="row" style="margin-top:12px">
+                        <div style="flex:1" class="chartWrap"><canvas id="curChart"></canvas></div>
+                        <div style="flex:1" class="chartWrap"><canvas id="voltChart"></canvas></div>
+                    </div>
+                </section>
+
+            </main>
+
+            <aside class="sidebar">
+                <div class="card">
+                    <h3 style="margin-top:0">Infos capteurs</h3>
+                    <ul class="muted">
+                        <li>Température: DS18B20 / DHT22</li>
+                        <li>Vibration: MPU6050 / SW-420</li>
+                        <li>Courant: ACS712</li>
+                        <li>Tension: ZMPT101B</li>
+                        <li>Comm: ESP32 (Wi-Fi / GSM optionnel)</li>
+                    </ul>
+                </div>
+                <div class="card" style="margin-top:18px">
+                    <h4 style="margin:0 0 8px 0">Alertes</h4>
+                    <div id="alerts"></div>
+                </div>
+
+                <div class="card" style="margin-top:18px">
+                    <h4 style="margin:0 0 8px 0">Historique</h4>
+                    <table id="logTable">
+                        <thead>
+                            <tr>
+                                <th>Capteur</th>
+                                <th>Valeur</th>
+                                <th>Heure</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+            </aside>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
+        import { getDatabase, ref, onValue, set, get, child } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBkeYhHZc9Na0UHjETg9GABYsDZFx1bLtQ",
+            authDomain: "esp32-b9013.firebaseapp.com",
+            databaseURL: "https://esp32-b9013-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "esp32-b9013",
+            storageBucket: "esp32-b9013.appspot.com",
+            messagingSenderId: "547189202345",
+            appId: "1:547189202345:web:054bd09f1f7e66f7b538b8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Références HTML
+        const tempValEl = document.getElementById('tempVal');
+        const vibValEl = document.getElementById('vibVal');
+        const curValEl = document.getElementById('curVal');
+        const voltValEl = document.getElementById('voltVal');
+        const btn = document.getElementById("myBtn");
+        const logTableBody = document.querySelector('#logTable tbody');
+        const alertsEl = document.getElementById('alerts');
+
+        // Graphiques
+        function makeChart(ctx, label, unit) {
+            return new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: label, data: [], tension: 0.25 }] },
+                options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        const tempChart = makeChart(document.getElementById('tempChart'), "Température (°C)");
+        const vibChart = makeChart(document.getElementById('vibChart'), "Vibration (m/s²)");
+        const curChart = makeChart(document.getElementById('curChart'), "Courant (A)");
+        const voltChart = makeChart(document.getElementById('voltChart'), "Tension (V)");
+
+        // Ajouter valeurs au graphique
+        function pushValue(chart, val, label) {
+            chart.data.datasets[0].data.push(val);
+            chart.data.labels.push(label);
+            if (chart.data.datasets[0].data.length > 60) {
+                chart.data.datasets[0].data.shift();
+                chart.data.labels.shift();
+            }
+            chart.update('none');
+        }
+
+        // Historique
+        function addLog(sensor, value, time) {
+            const row = document.createElement('tr');
+            row.innerHTML = `<td>${sensor}</td><td>${value}</td><td>${time}</td>`;
+            logTableBody.prepend(row);
+            if (logTableBody.rows.length > 20) logTableBody.deleteRow(20);
+        }
+
+        // Alertes
+        function addAlert(type, msg) {
+            const div = document.createElement('div');
+            div.className = `alert ${type}`;
+            div.innerHTML = `⚠️ ${msg}`;
+            alertsEl.prepend(div);
+            while (alertsEl.children.length > 8) alertsEl.removeChild(alertsEl.lastChild);
+        }
+
+        /* === Charger l’historique au démarrage === */
+        const histoRef = ref(db, "industrie/historique");
+        get(histoRef).then(snapshot => {
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                Object.keys(data).forEach(ts => {
+                    const d = new Date(parseInt(ts) * 1000).toLocaleTimeString();
+                    const { temperature, vibration, courant, tension } = data[ts];
+
+                    // Tracer sur graphes
+                    pushValue(tempChart, temperature, d);
+                    pushValue(vibChart, vibration, d);
+                    pushValue(curChart, courant, d);
+                    pushValue(voltChart, tension, d);
+
+                    // Ajouter à la table
+                    addLog("Température", temperature + " °C", d);
+                    addLog("Vibration", vibration + " m/s²", d);
+                    addLog("Courant", courant + " A", d);
+                    addLog("Tension", tension + " V", d);
+                });
+            }
+        });
+
+        /* === Réception temps réel === */
+        const realtimeRef = ref(db, 'industrie/realtime');
+        onValue(realtimeRef, (snapshot) => {
+            const data = snapshot.val();
+            if (!data) return;
+
+            const { temperature: temp, vibration: vib, courant: cur, tension: volt, action } = data;
+
+            // Mettre à jour KPI
+            tempValEl.innerText = temp + ' °C';
+            vibValEl.innerText = vib + ' m/s²';
+            curValEl.innerText = cur + ' A';
+            voltValEl.innerText = volt + ' V';
+
+            // Bouton Action
+            if (action == 1) {
+                btn.classList.add("on"); btn.classList.remove("off"); btn.innerText = "ON";
+            } else {
+                btn.classList.add("off"); btn.classList.remove("on"); btn.innerText = "OFF";
+            }
+
+            // Ajouter aux graphes (avec heure courante)
+            const d = new Date().toLocaleTimeString();
+            pushValue(tempChart, temp, d);
+            pushValue(vibChart, vib, d);
+            pushValue(curChart, cur, d);
+            pushValue(voltChart, volt, d);
+
+            // Ajouter à l’historique affiché
+            addLog("Température", temp + " °C", d);
+            addLog("Vibration", vib + " m/s²", d);
+            addLog("Courant", cur + " A", d);
+            addLog("Tension", volt + " V", d);
+
+            // Alertes
+            if (temp > 40) addAlert('red', 'Température critique: ' + temp + ' °C');
+            if (vib > 1.5) addAlert('orange', 'Vibration élevée: ' + vib + ' m/s²');
+            if (cur > 8) addAlert('red', 'Courant excessif: ' + cur + ' A');
+            if (volt < 210 || volt > 230) addAlert('red', 'Tension hors plage: ' + volt + ' V');
+        });
+
+        /* === Bouton Action === */
+        btn.addEventListener("click", () => {
+            const newAction = btn.classList.contains("on") ? 0 : 1;
+            set(ref(db, 'industrie/realtime/action'), newAction);
+        });
+    </script>
+
+
+</body>
+
+</html>
